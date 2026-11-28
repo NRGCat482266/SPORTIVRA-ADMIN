@@ -81,6 +81,7 @@
     if (result.error) throw result.error;
     for (const row of result.data || []) {
      const card = el('article', null, 'card');
+<<<<<<< HEAD
      const detailButton = button('🔎 Podgląd wszystkich danych', async event => {
       const control = event.currentTarget;
       control.disabled = true;
@@ -105,6 +106,8 @@
        panel.replaceChildren(el('h3', 'Nie udało się pobrać szczegółów'), el('p', err.message || String(err)));
       } finally { control.disabled = false; }
      });
+=======
+>>>>>>> 5cf9c596538c09c17760792b0420b3b576926595
      const remove = button('🗑 Usuń konto trwale', event => handleDelete(event, row));
      remove.dataset.sv27Delete = row.user_id;
      remove.disabled = deleting.has(row.user_id);
@@ -112,7 +115,10 @@
       el('h3', row.nickname || 'Bez nicku'), el('p', row.email),
       el('p', 'Punkty: '+money(row.points)+' • monety profilu: '+money(row.profile_coins)+' • portfel: '+money(row.wallet_coins)+' • Fantasy: '+money(row.fantasy_balance)),
       el('p', 'Utworzono: '+new Date(row.created_at).toLocaleString()+(row.duplicate_nickname?' • ⚠️ powtórzony nick':'')),
+<<<<<<< HEAD
       detailButton,
+=======
+>>>>>>> 5cf9c596538c09c17760792b0420b3b576926595
       remove
      );
      list.append(card);
