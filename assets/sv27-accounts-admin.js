@@ -35,7 +35,11 @@
   return new Error(parts.filter(Boolean).join(' · '));
  }
  const prior=renderAdmin,el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=String(text);if(cls)n.className=cls;return n},button=(text,fn)=>{const b=el('button',text);b.type='button';b.addEventListener('click',fn);return b};
- const jsonBlock=(title,value)=>{const d=el('details',null,'card'),s=el('summary',title),pre=el('pre',JSON.stringify(value??{},null,2));pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;background:var(--panel2);padding:14px;border-radius:10px;font:12px/1.5 ui-monospace,monospace';d.append(s,pre);return d};
+ const friendlyNames={fz21_profiles:'Profil gracza',fz26_accounts:'Portfel monet',fz26_transactions:'Historia salda',fz24_fantasy_wallet:'Portfel Fantasy',fz26_bets:'Starsze typy',fz27_tickets:'Kupony',fz27_ticket_legs:'Szczegóły kuponu',fz21_inventory:'Kolekcja',fz21_equipped:'Wyposażenie',fz26_inventory:'Przedmioty gracza',fz21_events:'Historia aktywności',fz27_event_participants:'Udział w wydarzeniach'};
+ const readableKey=key=>{if(friendlyNames[key])return friendlyNames[key];const clean=String(key).replace(/^(?:fz|sv)\d+_/i,'').replace(/_/g,' ');return clean?clean[0].toUpperCase()+clean.slice(1):String(key)};
+ const readableData=value=>Array.isArray(value)?value.map(readableData):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,val])=>[readableKey(key),readableData(val)])):value;
+ const jsonBlock=(title,value)=>{const d=el('details',null,'card'),s=el('summary',title),pre=el('pre',JSON.stringify(readableData(value??{}),null,2));pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;background:var(--panel2);padding:14px;border-radius:10px;font:12px/1.5 ui-monospace,monospace';d.append(s,pre);return d};
+ const readableTable=key=>friendlyNames[key]||readableKey(key)+' — pozostałe dane';
  const dateText=value=>{if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleString()};
  function appendBetHistory(panel,data){
   const betting=data?.betting||{},classic=betting.classic_bets||{count:0,rows:[]},tickets=betting.tickets||{count:0,rows:[]};
@@ -106,14 +110,16 @@
        const detail = await client.rpc('sv49_admin_player_detail', {p_user_id: row.user_id});
        if (detail.error) throw detail.error;
        const data = detail.data || {};
-       panel.replaceChildren(el('h3', 'Szczegóły gracza'),el('p', 'Dane dostępne w SPORTIVRA i Supabase. Hasła, tokeny, sesje oraz adresy IP nie są pokazywane.'));
-       const account=data.account||{},accountCard=el('section',null,'card');accountCard.append(el('h3','Konto'),el('p','E-mail: '+(account.email||row.email||'—')),el('p','ID: '+(account.id||row.user_id)),el('p','Utworzenie: '+dateText(account.created_at||row.created_at)+' · ostatnie logowanie: '+dateText(account.last_sign_in_at)),el('p','E-mail potwierdzony: '+dateText(account.confirmed_at)+' · ban do: '+dateText(account.banned_until)),el('p','Nick: '+(data.profile?.nickname||row.nickname||'—')+' · monety: '+money(data.profile?.coins??row.profile_coins)+' · punkty: '+money(data.profile?.points??row.points)+' · portfel: '+money(row.wallet_coins)+' · Fantasy: '+money(row.fantasy_balance)));
+       panel.replaceChildren(el('h3', 'Szczegóły gracza'),el('p', 'Dane konta, weryfikacji, sald, obstawiania i zapisanych postępów. Hasła, tokeny, sesje oraz adresy IP nie są pokazywane.'));
+       const account=data.account||{},verified=data.profile?.is_verified,verifiedText=verified===true?'TAK — konto ma niebieski znacznik ✓':verified===false?'NIE — konto nie ma znacznika':'Nie można odczytać. Sprawdź migrację weryfikacji profilu.';
+       const accountCard=el('section',null,'card');accountCard.append(el('h3','Konto gracza'),el('p','E-mail: '+(account.email||row.email||'—')+' · potwierdzony: '+dateText(account.confirmed_at)),el('p','Telefon: '+(account.phone||'—')+' · potwierdzony: '+dateText(account.phone_confirmed_at)),el('p','ID konta: '+(account.id||row.user_id)),el('p','Utworzono: '+dateText(account.created_at||row.created_at)+' · ostatnia zmiana: '+dateText(account.updated_at)),el('p','Ostatnie logowanie: '+dateText(account.last_sign_in_at)+' · zaproszenie: '+dateText(account.invited_at)),el('p','Stan blokady: '+(account.banned_until&&Date.parse(account.banned_until)>Date.now()?'Zablokowane do '+dateText(account.banned_until):'Brak aktywnej blokady')+' · konto anonimowe: '+(account.is_anonymous?'Tak':'Nie')),el('p','Weryfikacja SPORTIVRA: '+verifiedText),el('p','Nick: '+(data.profile?.nickname||row.nickname||'—')+' · monety: '+money(data.profile?.coins??row.profile_coins)+' · punkty: '+money(data.profile?.points??row.points)+' · portfel monet: '+money(row.wallet_coins)+' · portfel Fantasy: '+money(row.fantasy_balance)));
        panel.append(accountCard);
        appendBetHistory(panel,data);
        panel.append(jsonBlock('Profil i ustawienia',data.profile));
+       panel.append(jsonBlock('Dodatkowe informacje konta', {dane_profilu:account.user_metadata,dane_logowania:account.app_metadata}));
        const linked=data.linked_data||{};
-       for(const [table,info] of Object.entries(linked))panel.append(jsonBlock(`${table} · ${info?.count??0} rekordów (pokazano do 30)`,info));
-       panel.append(el('p','Pola z rekordów są filtrowane pod kątem danych uwierzytelniających i adresów IP. Historia typów/kuponów pokazuje do 500 wpisów na kategorię.'));
+       for(const [table,info] of Object.entries(linked))panel.append(jsonBlock(`${readableTable(table)} · ${info?.count??0} rekordów (pokazano do 30)`,info));
+       panel.append(el('p','Dane tabel są pogrupowane pod czytelnymi nazwami. W historii obstawiania pokazujemy do 500 wpisów na kategorię, a w pozostałych modułach do 30 rekordów i pełną liczbę. Dane uwierzytelniające i IP są pomijane.'));
       } catch (err) {
        panel.replaceChildren(el('h3', 'Nie udało się pobrać szczegółów'), el('p', err.message || String(err)));
       } finally { control.disabled = false; }
