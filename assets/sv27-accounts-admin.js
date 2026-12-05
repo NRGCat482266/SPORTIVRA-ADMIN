@@ -35,6 +35,17 @@
   return new Error(parts.filter(Boolean).join(' · '));
  }
  const prior=renderAdmin,el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=String(text);if(cls)n.className=cls;return n},button=(text,fn)=>{const b=el('button',text);b.type='button';b.addEventListener('click',fn);return b};
+ const jsonBlock=(title,value)=>{const d=el('details',null,'card'),s=el('summary',title),pre=el('pre',JSON.stringify(value??{},null,2));pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:55vh;overflow:auto;background:var(--panel2);padding:14px;border-radius:10px;font:12px/1.5 ui-monospace,monospace';d.append(s,pre);return d};
+ const dateText=value=>{if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleString()};
+ function appendBetHistory(panel,data){
+  const betting=data?.betting||{},classic=betting.classic_bets||{count:0,rows:[]},tickets=betting.tickets||{count:0,rows:[]};
+  const section=el('section',null,'card');section.append(el('h3','🎟️ Obstawianie gracza'),el('p',`Starsze typy: ${classic.count||0} • Kupony: ${tickets.count||0}. Pokazywanych maksymalnie 500 wpisów z każdego rodzaju.`));
+  if(!(classic.rows||[]).length)section.append(el('p','Brak starszych typów.'));
+  for(const bet of classic.rows||[]){const item=el('article',null,'item');item.append(el('strong',`${bet.home||'Mecz'} — ${bet.away||''}`),el('p',`${bet.sport||'Sport'} · ${bet.league||'Liga'} · ${dateText(bet.kickoff)}`),el('p',`Typ ${bet.pick} · kurs ${bet.odds} · stawka ${bet.stake} · wypłata ${bet.payout??0}`),el('p',`Status: ${bet.status} · zawarto: ${dateText(bet.placed_at)}`));section.append(item)}
+  if(!(tickets.rows||[]).length)section.append(el('p','Brak kuponów.'));
+  for(const ticket of tickets.rows||[]){const item=el('article',null,'item');item.append(el('strong',`Kupon #${ticket.ticket_id} · ${ticket.status}`),el('p',`Stawka ${ticket.stake} · możliwa wygrana ${ticket.potential_payout} · wypłata ${ticket.payout??0}`),el('p',`Utworzono: ${dateText(ticket.created_at)} · rozliczono: ${dateText(ticket.settled_at)}`));for(const leg of ticket.legs||[])item.append(el('p',`${leg.home||'Mecz'} — ${leg.away||''} · ${leg.sport||''} / ${leg.league||''} · typ ${leg.pick} · kurs ${leg.odds} · ${dateText(leg.kickoff)}${leg.score_home!=null&&leg.score_away!=null?` · wynik ${leg.score_home}:${leg.score_away}`:''}`));section.append(item)}
+  panel.append(section);
+ }
  renderAdmin=function(...args){if(active!=='👥 Konta')return prior.apply(this,args);tabs(ADMIN_PAGES,renderAdmin);const view=document.getElementById('view');if(!view)return;const client=(typeof db!=='undefined'&&db)||window.supabase?.createClient?.(window.SPORTIVRA_CONFIG?.supabaseUrl,window.SPORTIVRA_CONFIG?.supabasePublishableKey);if(!client){view.textContent='Brak połączenia z Supabase.';return}
   const root=el('section',null,'card'),status=el('p','Wczytywanie…'),search=el('input');search.type='search';search.placeholder='E-mail lub nick';search.maxLength=120;const list=el('div');root.append(el('h2','👥 Konta graczy'),el('p','Wyszukaj konto, sprawdź salda i postępy. Supabase nie pozwala na zduplikowany e-mail; znacznik ostrzega wyłącznie o powtórzonym nicku.'),search,button('Szukaj',()=>load()),status,list);view.replaceChildren(root);
   const money=v=>Number.isFinite(Number(v))?String(v):'—';
@@ -81,7 +92,6 @@
     if (result.error) throw result.error;
     for (const row of result.data || []) {
      const card = el('article', null, 'card');
-<<<<<<< HEAD
      const detailButton = button('🔎 Podgląd wszystkich danych', async event => {
       const control = event.currentTarget;
       control.disabled = true;
@@ -96,18 +106,18 @@
        const detail = await client.rpc('sv49_admin_player_detail', {p_user_id: row.user_id});
        if (detail.error) throw detail.error;
        const data = detail.data || {};
-       panel.replaceChildren(
-        el('h3', 'Konto, profil i zapisane postępy'),
-        el('p', 'Pokazane są dostępne dane zapisane w bazie. Każda tabela pokazuje maksymalnie 30 rekordów; pole „count” podaje pełną liczbę.'),
-        el('pre', JSON.stringify(data, null, 2))
-       );
-       panel.querySelector('pre').style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:65vh;overflow:auto;background:var(--panel2);padding:14px;border-radius:10px;font:12px/1.5 ui-monospace,monospace';
+       panel.replaceChildren(el('h3', 'Szczegóły gracza'),el('p', 'Dane dostępne w SPORTIVRA i Supabase. Hasła, tokeny, sesje oraz adresy IP nie są pokazywane.'));
+       const account=data.account||{},accountCard=el('section',null,'card');accountCard.append(el('h3','Konto'),el('p','E-mail: '+(account.email||row.email||'—')),el('p','ID: '+(account.id||row.user_id)),el('p','Utworzenie: '+dateText(account.created_at||row.created_at)+' · ostatnie logowanie: '+dateText(account.last_sign_in_at)),el('p','E-mail potwierdzony: '+dateText(account.confirmed_at)+' · ban do: '+dateText(account.banned_until)),el('p','Nick: '+(data.profile?.nickname||row.nickname||'—')+' · monety: '+money(data.profile?.coins??row.profile_coins)+' · punkty: '+money(data.profile?.points??row.points)+' · portfel: '+money(row.wallet_coins)+' · Fantasy: '+money(row.fantasy_balance)));
+       panel.append(accountCard);
+       appendBetHistory(panel,data);
+       panel.append(jsonBlock('Profil i ustawienia',data.profile));
+       const linked=data.linked_data||{};
+       for(const [table,info] of Object.entries(linked))panel.append(jsonBlock(`${table} · ${info?.count??0} rekordów (pokazano do 30)`,info));
+       panel.append(el('p','Pola z rekordów są filtrowane pod kątem danych uwierzytelniających i adresów IP. Historia typów/kuponów pokazuje do 500 wpisów na kategorię.'));
       } catch (err) {
        panel.replaceChildren(el('h3', 'Nie udało się pobrać szczegółów'), el('p', err.message || String(err)));
       } finally { control.disabled = false; }
      });
-=======
->>>>>>> 5cf9c596538c09c17760792b0420b3b576926595
      const remove = button('🗑 Usuń konto trwale', event => handleDelete(event, row));
      remove.dataset.sv27Delete = row.user_id;
      remove.disabled = deleting.has(row.user_id);
@@ -115,10 +125,7 @@
       el('h3', row.nickname || 'Bez nicku'), el('p', row.email),
       el('p', 'Punkty: '+money(row.points)+' • monety profilu: '+money(row.profile_coins)+' • portfel: '+money(row.wallet_coins)+' • Fantasy: '+money(row.fantasy_balance)),
       el('p', 'Utworzono: '+new Date(row.created_at).toLocaleString()+(row.duplicate_nickname?' • ⚠️ powtórzony nick':'')),
-<<<<<<< HEAD
       detailButton,
-=======
->>>>>>> 5cf9c596538c09c17760792b0420b3b576926595
       remove
      );
      list.append(card);
