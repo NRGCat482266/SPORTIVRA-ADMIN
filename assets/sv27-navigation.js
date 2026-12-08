@@ -4,7 +4,6 @@
  if(typeof tabs!=='function')return;
  const player=typeof renderPlayer==='function';
  const groups=player?{
-  'FOOT AI':['🤖 FOOT AI 2.5','Inne opcje FOOT AI'],
   '🔔 Powiadomienia':['🔔 Powiadomienia 2.5','Aktywność na tym urządzeniu'],
   '🎁 Nagrody':['🎁 Start i nagrody','Odznaki i misje startowe']
  }:{};
@@ -24,8 +23,23 @@
   });
  };
  if(player){
+  if(typeof PAGES!=='undefined'&&Array.isArray(PAGES)){
+   if(!PAGES.includes('🎪 Eventy'))PAGES.push('🎪 Eventy');
+   if(!PAGES.includes('🎟️ Kupony'))PAGES.splice(Math.max(0,PAGES.indexOf('⚽ Obstawianie')+1),0,'🎟️ Kupony');
+  }
   const prior=renderPlayer;
   renderPlayer=function(){
+   if(active==='🎟️ Kupony'){
+    tabs(PAGES,renderPlayer);
+    if(globalThis.SV27BetsEntry?.openFixture)globalThis.SV27BetsEntry.openFixture();
+    else {const view=document.getElementById('view');if(view)view.textContent='Moduł kuponów jeszcze się ładuje. Otwórz zakładkę ponownie za chwilę.'}
+    return;
+   }
+   if(active==='🎪 Eventy'){
+    tabs(PAGES,renderPlayer);
+    if(globalThis.SV27Events?.open)globalThis.SV27Events.open();
+    return;
+   }
    const result=prior.apply(this,arguments);
    const view=document.getElementById('view');if(!view)return result;
    const entry=groups[active];const parent=parentFor[active];
@@ -35,17 +49,6 @@
    button.textContent=entry?entry[1]:'← Powrót';
    button.addEventListener('click',()=>{active=entry?entry[0]:parent;renderPlayer()});
    card.append(button);view.prepend(card);return result;
-  };
- }else{
-  if(typeof ADMIN_PAGES!=='undefined'&&Array.isArray(ADMIN_PAGES)&&!ADMIN_PAGES.includes('🎪 Eventy'))ADMIN_PAGES.push('🎪 Eventy');
-  const prior=renderAdmin;
-  renderAdmin=function(){
-   if(active==='🎪 Eventy'){
-    tabs(ADMIN_PAGES,renderAdmin);
-    if(globalThis.SV27AdminEvents?.open)globalThis.SV27AdminEvents.open();
-    return;
-   }
-   return prior.apply(this,arguments);
   };
  }
 })();
